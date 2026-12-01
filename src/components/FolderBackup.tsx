@@ -66,7 +66,7 @@ export function FolderBackup({ onSummary, project, canBackup, open, onClose, onP
         {slot === "drive" && <p>先登入 Google Drive 電腦版，再選其同步範圍內的資料夾。此處不會驗證 Google 帳號或確認雲端上傳完成；離線可用性由 Drive 的串流／鏡像設定決定。</p>}
         <button disabled={busy || !loaded} onClick={() => void change(slot)}>選擇資料夾</button> <button disabled={busy || !config[slot]} onClick={() => void change(slot, true)}>停止此處備份</button>
         {status[slot] && <p role={status[slot]!.error ? "alert" : "status"}>{status[slot]!.projectTitle} · {status[slot]!.message}<br /><small>{status[slot]!.filename}</small></p>}
-        {config[slot] && <BackupHistory key={config[slot]} slot={slot} project={project} onRestore={onRestore} />}
+        {config[slot] && <BackupHistory key={`${slot}:${config[slot]}:${project?.id ?? ""}`} slot={slot} project={project} onRestore={onRestore} />}
       </section>)}
       <button disabled={busy || !loaded || !canBackup || !project || (!config.local && !config.drive)} onClick={() => void run(true)}>{busy ? "處理中…" : "立即備份到已選位置"}</button>
       {!canBackup && <p>目前作品尚未完成儲存，完成後即可手動備份。</p>}

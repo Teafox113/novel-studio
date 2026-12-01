@@ -107,6 +107,22 @@ pub async fn backup_write(app: tauri::AppHandle, slot: String, content: String) 
 mod tests {
     use super::*;
     #[test]
+    fn history_keeps_more_than_200_backups_and_excludes_unrelated_files() {
+        let dir = std::env::temp_dir().join(format!("novel-catalog-{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+        fs::create_dir(&dir).unwrap();
+        for i in 0..251 { fs::write(dir.join(format!("Novel-test-{i:03}.novel")), "{}").unwrap(); }
+        fs::write(dir.join("unrelated.txt"), "keep").unwrap();
+        fs::write(dir.join("Novel-incomplete.partial"), "partial").unwrap();
+        let entries = list_backups(&dir).unwrap();
+        assert_eq!(entries.len(), 251);
+        assert_eq!(entries.iter().map(|entry| entry.size).sum::<u64>(), 502);
+        assert!(entries.windows(2).all(|pair| pair[0].modified >= pair[1].modified));
+        for i in 0..251 { fs::remove_file(dir.join(format!("Novel-test-{i:03}.novel"))).unwrap(); }
+        fs::remove_file(dir.join("unrelated.txt")).unwrap();
+        fs::remove_file(dir.join("Novel-incomplete.partial")).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+    #[test]
     fn failed_partial_write_preserves_previous_backup_and_is_not_listed() {
         let dir = std::env::temp_dir().join(format!("novel-failure-test-{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
         fs::create_dir(&dir).unwrap();
@@ -179,7 +195,6 @@ fn list_backups(folder: &Path) -> Result<Vec<BackupEntry>, String> {
         }
     }
     entries.sort_by(|a,b| b.modified.cmp(&a.modified).then_with(|| b.name.cmp(&a.name)));
-    entries.truncate(200);
     Ok(entries)
 }
 fn selected_folder(app: &tauri::AppHandle, slot: &str) -> Result<PathBuf, String> {

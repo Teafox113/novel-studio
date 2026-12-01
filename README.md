@@ -8,6 +8,27 @@
 
 Novel Studio 是以繁體中文介面為主、本機使用的長篇小說編輯器。從場景卡片、人物設定到雙軸時間線，協助作者方便整理故事架構以及隨時參考查閱設定；需要專心寫作時，可以切換打字機模式，進行沉浸式碼字，也可以讓參考資料留在角落。
 
+[下載 Windows 安裝版](https://github.com/Teafox113/novel-studio/releases/download/v0.19.0/Novel-Studio-0.19.0-Windows-x64-Setup.exe) · [下載免安裝版](https://github.com/Teafox113/novel-studio/releases/download/v0.19.0/Novel-Studio-0.19.0-Windows-x64-NoInstall.zip) · [使用說明](docs/USER_GUIDE.md)
+
+![Novel Studio 寫作工作區：左側章節與靈感，中央稿紙正文，底部寫作工具](docs/screenshots/writing-workspace.png)
+
+**把心力留給故事。** 左側整理章節與靈感，中央保留稿紙般的寫作空間；版面、參考與專注模式在正文下方隨手可用。
+
+<details>
+<summary><strong>看看人物與世界觀設定畫面</strong></summary>
+
+![世界觀資料庫與人物狀態卡：分類整理身分、身體狀態、背包、資訊、能力與數值](docs/screenshots/world-bible.png)
+
+人物、地點與設定集中管理；人物卡可逐步補上身分、身體狀態、背包、已知資訊、能力與數值。目前是作者手動管理的設定，不會隨互動路線自動運算。
+
+</details>
+
+畫面攝於 2026-12-01 的本機開發預覽，使用內建示範作品「霧港十三夜」，並非概念圖；視窗寬度會影響側欄排列。Windows 版另提供原生資料夾備份與 SQLite 儲存。
+
+### 開發中更新 · 2026-12-01
+
+主分支已加入備份份數／容量、檔名搜尋與分頁，移除最近 200 份的清單上限，並修正跨作品預覽提示與窄視窗人物頁重疊。**這些更新尚未打包發布；下方下載仍為 v0.19.0。** 詳見 [開發驗收紀錄](docs/DEV_QA_2026-12-01.md)。
+
 ## 最新更新 · v0.19.0
 
 2026-11-24
@@ -197,7 +218,7 @@ npm run desktop:dev
 npm run desktop:build
 ```
 
-建置腳本會尋找 Visual Studio C++ 工具，以及 `CARGO_HOME` 或目前使用者的 `.cargo` 目錄。安裝包輸出至 `src-tauri/target/release/bundle/`。
+建置腳本會尋找 Visual Studio C++ 工具與目前使用者 `.cargo/bin` 的 Rust 工具鏈；下載快取預設位於專案 `release/cargo-home`，也可設定 `CARGO_HOME`。安裝包輸出至 `src-tauri/target/release/bundle/`。
 
 目前桌面發布以 Windows 為主；儲存庫中的其他平台圖示不代表已支援該平台。
 
