@@ -7360,6 +7360,12 @@ kbd {
   padding: 8px 0;
 }
 .backup-history-search { display: grid; gap: 6px; }
+.idea-filters { padding: 8px 12px; font-size: 13px; }
+.idea-filters summary { cursor: pointer; padding-block: 6px; }
+.idea-filters label { display: flex; align-items: center; gap: 8px; margin-block: 8px; }
+.idea-filters select { min-width: 0; flex: 1; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: 5px; }
+.note-tags { display: grid; gap: 5px; margin-block: 8px; }
+.note-tags small { color: var(--ink-2); }
 .backup-history-search input { width: 100%; min-width: 0; }
 .backup-history-pages { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0; }
 .backup-history-list button[aria-pressed="true"] { border-color: var(--accent); }

@@ -18,6 +18,7 @@ import type {
   StoryTag,
 } from "../domain/models";
 import { isWebUrl } from "../capture/quickCapture";
+import { parseInspirationTags } from "../domain/inspirationSearch";
 
 interface InspirationEditorProps {
   item: InspirationItem;
@@ -52,6 +53,7 @@ const statusOptions: Array<{
   { value: "inbox", label: "待整理" },
   { value: "developing", label: "發展中" },
   { value: "used", label: "已採用" },
+  { value: "archived", label: "已封存" },
 ];
 
 export function InspirationEditor({
@@ -71,18 +73,16 @@ export function InspirationEditor({
   onOpenResearch,
 }: InspirationEditorProps) {
   const [tagDraft, setTagDraft] = useState("");
+  const savedTags = tags.map(tag => tag.name).join("、");
 
   useEffect(() => {
-    setTagDraft(tags.map((tag) => tag.name).join("、"));
-  }, [item.id, tags]);
+    setTagDraft(savedTags);
+  }, [item.id, savedTags]);
 
   const commitTags = () => {
-    onTagsChange(
-      tagDraft
-        .split(/[、,，]/)
-        .map((name) => name.trim())
-        .filter(Boolean),
-    );
+    const names = parseInspirationTags(tagDraft);
+    setTagDraft(names.join("、"));
+    if (names.join("、") !== savedTags) onTagsChange(names);
   };
 
   return (
@@ -108,9 +108,9 @@ export function InspirationEditor({
               轉成場景
               <ArrowRight size={15} />
             </button>
-            <button onClick={onArchive} title="封存這則靈感">
+            <button onClick={item.status === "archived" ? () => onChange({ status: "inbox" }) : onArchive} title={item.status === "archived" ? "復原這則靈感" : "封存這則靈感"}>
               <Archive size={15} />
-              封存
+              {item.status === "archived" ? "復原至待整理" : "封存"}
             </button>
           </div>
         </header>
@@ -159,7 +159,7 @@ export function InspirationEditor({
               onChange={(event) => setTagDraft(event.target.value)}
               onBlur={commitTags}
               onKeyDown={(event) => {
-                if (event.key === "Enter") {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   commitTags();
                 }

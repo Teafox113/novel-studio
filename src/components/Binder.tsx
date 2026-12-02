@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { childrenOf } from "../domain/project";
+import { emptyInspirationFilter, filterInspirations, inspirationTagNames, type InspirationFilter } from "../domain/inspirationSearch";
 import type {
   InspirationItem,
   ProjectNode,
@@ -103,33 +104,15 @@ export function Binder({
   onSelectInspiration,
   onAddInspiration,
 }: BinderProps) {
-  const [ideaQuery, setIdeaQuery] = useState("");
+  const [filter, setFilter] = useState<InspirationFilter>(emptyInspirationFilter);
+  const ideaQuery = filter.query;
   const tagNamesByInspiration = useMemo(() => {
-    const tagById = new Map(tags.map((tag) => [tag.id, tag.name]));
-    const result = new Map<string, string[]>();
-    for (const link of tagLinks) {
-      if (link.targetType !== "inspiration") continue;
-      const name = tagById.get(link.tagId);
-      if (!name) continue;
-      result.set(link.targetId, [...(result.get(link.targetId) ?? []), name]);
-    }
-    return result;
+    return inspirationTagNames(tags, tagLinks);
   }, [tagLinks, tags]);
   const visibleInspirations = useMemo(() => {
-    const query = ideaQuery.trim().toLocaleLowerCase("zh-TW");
-    return inspirations
-      .filter((item) => item.status !== "archived")
-      .filter(
-        (item) =>
-          !query ||
-          item.title.toLocaleLowerCase("zh-TW").includes(query) ||
-          item.content.toLocaleLowerCase("zh-TW").includes(query) ||
-          (tagNamesByInspiration.get(item.id) ?? []).some((tag) =>
-            tag.toLocaleLowerCase("zh-TW").includes(query),
-          ),
-      )
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }, [ideaQuery, inspirations, tagNamesByInspiration]);
+    return filterInspirations(inspirations, tagNamesByInspiration, filter);
+  }, [filter, inspirations, tagNamesByInspiration]);
+  const availableTags = [...new Set(inspirations.flatMap(item => tagNamesByInspiration.get(item.id) ?? []))].sort((a, b) => a.localeCompare(b, "zh-TW"));
 
   return (
     <aside className="binder">
@@ -179,15 +162,23 @@ export function Binder({
           <Search size={13} />
           <input
             value={ideaQuery}
-            placeholder="搜尋未定構思…"
-            onChange={(event) => setIdeaQuery(event.target.value)}
+            aria-label="搜尋靈感"
+            placeholder="搜尋標題、內容、標籤…"
+            onChange={(event) => setFilter(value => ({ ...value, query: event.target.value }))}
           />
         </label>
+        <details className="idea-filters"><summary>篩選與整理 · {visibleInspirations.length} 則</summary>
+          <label>類型<select aria-label="靈感類型篩選" value={filter.kind} onChange={e => setFilter(value => ({ ...value, kind: e.target.value as InspirationFilter["kind"] }))}><option value="all">全部類型</option>{Object.entries(kindLabel).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></label>
+          <label>狀態<select aria-label="靈感狀態篩選" value={filter.status} onChange={e => setFilter(value => ({ ...value, status: e.target.value as InspirationFilter["status"] }))}><option value="active">未封存</option><option value="inbox">待整理</option><option value="developing">發展中</option><option value="used">已採用</option><option value="archived">已封存</option></select></label>
+          <label>標籤<select aria-label="靈感標籤篩選" disabled={filter.untagged} value={filter.tag} onChange={e => setFilter(value => ({ ...value, tag: e.target.value }))}><option value="">全部標籤</option>{availableTags.map(name => <option key={name}>{name}</option>)}</select></label>
+          <label><input type="checkbox" checked={filter.untagged} onChange={e => setFilter(value => ({ ...value, untagged: e.target.checked, tag: "" }))} />只看未加標籤</label>
+          <button onClick={() => setFilter(emptyInspirationFilter)}>清除搜尋與篩選</button>
+        </details>
         <div className="idea-list">
           {visibleInspirations.length === 0 ? (
             <button className="idea-empty" onClick={onAddInspiration}>
               <Sparkles size={16} />
-              記下第一個靈感
+              {inspirations.length ? "沒有符合的靈感；新增一則" : "記下第一個靈感"}
             </button>
           ) : (
             visibleInspirations.map((item) => (
