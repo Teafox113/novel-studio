@@ -107,6 +107,23 @@ pub async fn backup_write(app: tauri::AppHandle, slot: String, content: String) 
 mod tests {
     use super::*;
     #[test]
+    fn verification_and_permission_failures_preserve_history_and_allow_retry() {
+        let dir = std::env::temp_dir().join(format!("novel-verify-{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+        fs::create_dir(&dir).unwrap();
+        let data = r#"{"format":"novel-studio-project","formatVersion":1,"project":{"title":"驗證"}}"#;
+        let old = write_snapshot(&dir, data).unwrap();
+        // A writer returning success with truncated bytes must still fail read-back verification.
+        assert!(write_snapshot_using(&dir, data, |file, bytes| file.write_all(&bytes[..10])).is_err());
+        assert!(write_snapshot_using(&dir, data, |_, _| Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "injected permission failure"))).is_err());
+        assert_eq!(fs::read_to_string(dir.join(&old)).unwrap(), data);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        let retry = write_snapshot(&dir, data).unwrap();
+        assert_eq!(list_backups(&dir).unwrap().len(), 2);
+        fs::remove_file(dir.join(old)).unwrap();
+        fs::remove_file(dir.join(retry)).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+    #[test]
     fn history_keeps_more_than_200_backups_and_excludes_unrelated_files() {
         let dir = std::env::temp_dir().join(format!("novel-catalog-{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
         fs::create_dir(&dir).unwrap();

@@ -7366,6 +7366,10 @@ kbd {
 .idea-filters select { min-width: 0; flex: 1; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: 5px; }
 .note-tags { display: grid; gap: 5px; margin-block: 8px; }
 .note-tags small { color: var(--ink-2); }
+.note-scenes { display: grid; gap: 6px; margin-block: 8px; min-width: 0; }
+.note-scenes > div { display: flex; gap: 6px; align-items: start; }
+.note-scenes > div > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.note-scenes small { color: var(--ink-2); }
 .backup-history-search input { width: 100%; min-width: 0; }
 .backup-history-pages { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0; }
 .backup-history-list button[aria-pressed="true"] { border-color: var(--accent); }

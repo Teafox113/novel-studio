@@ -1868,7 +1868,7 @@ function App() {
                   updateTargetTags("scene", selectedNode.id, names)
                 }
               />
-                  <StickyNotes docked focusNoteId={focusNoteId} projectId={project.id} key={project.id} notes={project.inspirations} tags={project.tags} tagLinks={project.tagLinks} onTagsChange={(id, names) => updateTargetTags("inspiration", id, names)} saveState={saveState} onAdd={note => setProject(current => current ? { ...current, inspirations: [note, ...current.inspirations], updatedAt: note.updatedAt } : current)} onPatch={patchInspiration} />
+                  <StickyNotes docked focusNoteId={focusNoteId} projectId={project.id} key={project.id} nodes={project.nodes} sceneId={selectedNode.kind === "scene" ? selectedNode.id : undefined} onOpenScene={openWorldScene} notes={project.inspirations} tags={project.tags} tagLinks={project.tagLinks} onTagsChange={(id, names) => updateTargetTags("inspiration", id, names)} saveState={saveState} onAdd={note => setProject(current => current ? { ...current, inspirations: [note, ...current.inspirations], updatedAt: note.updatedAt } : current)} onPatch={patchInspiration} />
                   {(project.writingVariables ?? []).filter(v => v.status === "pending" && v.sources.some(source => source.sceneId === selectedNode.id)).map(v => <section className="margin-variable" key={v.id}><strong>{v.name}</strong><p>已記成變數，細節待補。</p><button onClick={() => setVariableLibrary(v.id)}>現在設定</button></section>)}
                 </aside>
               </div>

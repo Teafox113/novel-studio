@@ -6,6 +6,11 @@ export type BackupConfig = Record<BackupSlot, string | null>;
 export interface BackupStatus { message: string; error: boolean; filename?: string; projectTitle?: string; projectId?: string }
 export type BackupWriter = (slot: BackupSlot, content: string) => Promise<string>;
 
+/** Automatic and manual triggers share the same persisted-revision gate. */
+export function canRunFolderBackup(state: { desktop: boolean; loaded: boolean; canBackup: boolean; project: StoryProject | null; working: boolean }) {
+  return state.desktop && state.loaded && state.canBackup && !!state.project && !state.working;
+}
+
 /** Each destination advances independently; a failed Drive write cannot mask a local success. */
 export class FolderBackupRunner {
   private completed = new Map<string, string>();

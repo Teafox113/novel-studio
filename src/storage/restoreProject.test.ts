@@ -2,6 +2,25 @@ import { expect, it, vi } from "vitest";
 import { sampleProject } from "../data/sampleProject";
 import type { ProjectRepository } from "../domain/models";
 import { restoreProject } from "./restoreProject";
+import { parsePortableProject, serializePortableProject } from "../portable/projectArchive";
+
+it("never starts restore for truncated or unsupported backup files", async () => {
+  const createSnapshot = vi.fn(), save = vi.fn();
+  const repo = { createSnapshot, save } as unknown as ProjectRepository;
+  const archive = JSON.parse(serializePortableProject(sampleProject));
+  for (const raw of ["{truncated", JSON.stringify({ ...archive, formatVersion: 999 }), JSON.stringify({ ...archive, project: {} })]) {
+    await expect((async () => restoreProject(repo, sampleProject, parsePortableProject(raw), "before"))()).rejects.toThrow();
+  }
+  expect(createSnapshot).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("does not overwrite when the existing destination cannot be read", async () => {
+  const save = vi.fn();
+  const repo = { createSnapshot: async () => {}, loadProject: async () => { throw new Error("corrupt destination"); }, save } as unknown as ProjectRepository;
+  await expect(restoreProject(repo, { ...sampleProject, id: "other" }, sampleProject, "before")).rejects.toThrow("corrupt destination");
+  expect(save).not.toHaveBeenCalled();
+});
 
 it("backs up both affected works before restoring a different project", async () => {
   const current = { ...sampleProject, id: "A", title: "正在寫的作品" };

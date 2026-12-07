@@ -1,9 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 import { sampleProject } from "../data/sampleProject";
 import { parsePortableProject } from "../portable/projectArchive";
-import { FolderBackupRunner } from "./folderBackup";
+import { canRunFolderBackup, FolderBackupRunner } from "./folderBackup";
 
 describe("folder backup", () => {
+  it("blocks every trigger until storage and configuration are ready", () => {
+    const ready = { desktop: true, loaded: true, canBackup: true, project: sampleProject, working: false };
+    expect(canRunFolderBackup(ready)).toBe(true);
+    for (const change of [{ desktop: false }, { loaded: false }, { canBackup: false }, { project: null }, { working: true }]) {
+      expect(canRunFolderBackup({ ...ready, ...change })).toBe(false);
+    }
+  });
+  it("keeps edits made during a backup pending until their own successful write", async () => {
+    const runner = new FolderBackupRunner(), config = { local: "A", drive: null };
+    let finish!: (name: string) => void;
+    const first = runner.run(sampleProject, config, () => new Promise(resolve => { finish = resolve; }), vi.fn());
+    const edited = { ...sampleProject, title: "繼續寫作的新版本" };
+    finish("old.novel"); await first;
+    expect(runner.isPending(edited, config)).toBe(true);
+    await runner.run(edited, config, async () => { throw new Error("permission denied"); }, vi.fn());
+    expect(runner.isPending(edited, config)).toBe(true);
+    await runner.run(edited, config, async () => "new.novel", vi.fn());
+    expect(runner.isPending(edited, config)).toBe(false);
+  });
   it("writes recoverable archives to both destinations and skips unchanged content", async () => {
     const runner = new FolderBackupRunner(), write = vi.fn(async () => "backup.novel"), report = vi.fn();
     const config = { local: "D:/Books", drive: "G:/My Drive/Books" };
