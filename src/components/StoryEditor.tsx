@@ -24,6 +24,7 @@ const VariableReference = Mark.create({
   renderHTML({ mark }) { return ["span", { "data-variable-reference": "", "data-variable-id": mark.attrs.variableId, "data-source-id": mark.attrs.sourceId }, 0]; },
 });
 interface StoryEditorProps {
+  resumeWriting: { current: (() => void) | null };
   wordCount: number;
   onReference: () => void;
   onToggleFocus: () => void;
@@ -43,6 +44,7 @@ interface StoryEditorProps {
 }
 
 export function StoryEditor({
+  resumeWriting,
   wordCount, onReference, onToggleFocus, onToggleMargin, onAddNote,
   sceneId, variables, focusSourceId, onCollectVariable, onOpenVariables,
   documentId,
@@ -89,6 +91,13 @@ export function StoryEditor({
     [documentId],
   );
 
+  useEffect(() => {
+    if (!editor) return;
+    resumeWriting.current = () => {
+      if (!editor.isDestroyed) editor.chain().focus().scrollIntoView().run();
+    };
+    return () => { resumeWriting.current = null; };
+  }, [editor, resumeWriting]);
   useEffect(() => {
     try { localStorage.setItem("novel-studio:line-height", String(lineHeight)); localStorage.setItem("novel-studio:spellcheck", String(spellcheck)); } catch { /* Optional display settings must not interrupt writing. */ }
     editor?.view.dom.setAttribute("spellcheck", String(spellcheck));
@@ -256,7 +265,12 @@ export function StoryEditor({
       {toolbar && !menu && createPortal(<div className="selection-toolbar" role="toolbar" aria-label="選取文字工具" style={{ left: toolbar.x, top: toolbar.y }} onMouseDown={event => event.preventDefault()}>
         {tools.filter(tool => ["粗體", "斜體", "引言"].includes(tool.label)).map(({ label, icon: Icon, active, action }) => <button key={label} aria-label={label} title={label} aria-pressed={active} onClick={action}><Icon size={16} /></button>)}
         <button onClick={() => openMenu(toolbar.x, toolbar.y)}><Variable size={16} />記成變數</button>
-        <button onClick={() => { onAddNote(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, " ")); setToolbar(null); }}><StickyNote size={16} />在旁邊寫便條</button>
+        <button onClick={() => {
+          const { from, to } = editor.state.selection;
+          onAddNote(editor.state.doc.textBetween(from, to, " "));
+          editor.commands.setTextSelection(to);
+          setToolbar(null);
+        }}><StickyNote size={16} />在旁邊寫便條</button>
         <details><summary>更多</summary><div>{tools.filter(tool => ["小標題", "項目清單", "編號清單"].includes(tool.label)).map(({ label, action }) => <button key={label} onClick={action}>{label}</button>)}</div></details>
       </div>, document.body)}
 

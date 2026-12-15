@@ -223,6 +223,17 @@ function App() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogPinned, setCatalogPinned] = useState(() => localStorage.getItem("novel-studio:catalog-pinned") === "true");
   const [focusNoteId, setFocusNoteId] = useState("");
+  const [floatingNote, setFloatingNote] = useState(false);
+  const resumeWriting = useRef<(() => void) | null>(null);
+  const returnToWriting = () => {
+    setFloatingNote(false);
+    requestAnimationFrame(() => resumeWriting.current?.());
+  };
+  const revealNotes = () => {
+    if (focusMode) { setFloatingNote(true); setResearchPeekOpen(false); }
+    else setInspectorOpen(true);
+  };
+  useEffect(() => { if (!focusMode) setFloatingNote(false); }, [focusMode]);
   const [backupSummary, setBackupSummary] = useState("讀取備份狀態…");
   const catalogRef = useRef<HTMLDivElement>(null);
   const mode = section === "manuscript" ? "writing" : ["world", "timeline", "history", "research"].includes(section) ? "setting" : "publishing";
@@ -237,11 +248,13 @@ function App() {
   useEffect(() => {
     if (!focusMode) return;
     const exit = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.isComposing && !event.defaultPrevented) setFocusMode(false);
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+      if (floatingNote) returnToWriting();
+      else setFocusMode(false);
     };
     window.addEventListener("keydown", exit);
     return () => window.removeEventListener("keydown", exit);
-  }, [focusMode]);
+  }, [focusMode, floatingNote]);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [storageError, setStorageError] = useState<string | null>(null);
   const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
@@ -1624,7 +1637,8 @@ function App() {
     <div className={`app-shell mode-${mode} ${catalogPinned ? "catalog-pinned" : ""} ${focusMode && section === "manuscript" ? "typewriter-mode" : ""}`}>
       {focusMode && section === "manuscript" && <div className="typewriter-controls">
         <span>專注寫作 · {saveState === "saved" ? "已儲存" : saveState === "saving" ? "儲存中…" : "儲存失敗，請退出檢查"}</span>
-        <button onClick={() => setResearchPeekOpen(open => !open)} aria-pressed={researchPeekOpen}>參考浮窗</button>
+        <button onClick={() => { if (floatingNote) returnToWriting(); else { revealNotes(); setFocusNoteId("show"); } }} aria-pressed={floatingNote}>便條紙</button>
+        <button onClick={() => { setFloatingNote(false); setResearchPeekOpen(open => !open); }} aria-pressed={researchPeekOpen}>參考浮窗</button>
         <button onClick={() => setFocusMode(false)}>退出專注 · Esc</button>
       </div>}
       <header className="topbar">
@@ -1822,15 +1836,20 @@ function App() {
                   <div className="scene-progress"><progress aria-label="本場寫作進度" value={selectedNode.targetWords ? selectedNode.wordCount : 0} max={Math.max(selectedNode.targetWords ?? 0, 1)} /><span>{selectedNode.wordCount.toLocaleString()} / {selectedNode.targetWords ? selectedNode.targetWords.toLocaleString() : "未設目標"} 字</span></div>
                   <details className="scene-synopsis"><summary>場景摘要</summary><textarea aria-label="場景摘要" value={selectedNode.synopsis} onChange={event => patchNode(selectedNode.id, { synopsis: event.target.value })} /></details>
                   <StoryEditor
+                    resumeWriting={resumeWriting}
                     key={`${project.id}:${editorGeneration}`}
                     wordCount={selectedNode.wordCount}
-                    onReference={() => setResearchPeekOpen(open => !open)}
+                    onReference={() => { setFloatingNote(false); setResearchPeekOpen(open => !open); }}
                     onToggleFocus={() => setFocusMode(value => !value)}
-                    onToggleMargin={() => setInspectorOpen(value => !value)}
+                    onToggleMargin={() => {
+                      if (!focusMode) setInspectorOpen(value => !value);
+                      else if (floatingNote) returnToWriting();
+                      else { revealNotes(); setFocusNoteId("show"); }
+                    }}
                     onAddNote={text => {
                       const now = new Date().toISOString(); const id = `sticky-${crypto.randomUUID()}`;
                       setProject(current => current ? { ...current, inspirations: [{ id, title: text ? text.slice(0, 36) : "場景便條", content: text ? `摘錄：${text}\n\n` : "", kind: "note", status: "inbox", linkedNodeIds: [selectedNode.id], linkedEntityIds: [], createdAt: now, updatedAt: now }, ...current.inspirations], updatedAt: now } : current);
-                      setInspectorOpen(true); setFocusNoteId(id);
+                      revealNotes(); setFocusNoteId(id);
                     }}
                     sceneId={selectedNode.id}
                     variables={project.writingVariables ?? []}
@@ -1850,7 +1869,7 @@ function App() {
                   />
                   {project.interactiveBook?.enabled && <BranchEditor key={selectedNode.id} project={project} sceneId={selectedNode.id} onChange={setProject} onOpenScene={openWorldScene} />}
                 </div>
-                <aside className={`manuscript-margin ${inspectorOpen ? "" : "is-collapsed"}`} aria-label="寫作邊欄">
+                <aside className={`manuscript-margin ${inspectorOpen ? "" : "is-collapsed"} ${focusMode && floatingNote ? "floating-note" : ""}`} aria-label="寫作邊欄">
               <Inspector
                 onOpenEntity={id => { setSelectedWorldEntityId(id); chooseSection("world"); }}
                 node={selectedNode}
@@ -1868,7 +1887,12 @@ function App() {
                   updateTargetTags("scene", selectedNode.id, names)
                 }
               />
-                  <StickyNotes docked focusNoteId={focusNoteId} projectId={project.id} key={project.id} nodes={project.nodes} sceneId={selectedNode.kind === "scene" ? selectedNode.id : undefined} onOpenScene={openWorldScene} notes={project.inspirations} tags={project.tags} tagLinks={project.tagLinks} onTagsChange={(id, names) => updateTargetTags("inspiration", id, names)} saveState={saveState} onAdd={note => setProject(current => current ? { ...current, inspirations: [note, ...current.inspirations], updatedAt: note.updatedAt } : current)} onPatch={patchInspiration} />
+                  <StickyNotes docked focusNoteId={focusNoteId} onFocused={() => setFocusNoteId("")}
+                    visible={focusMode ? floatingNote : inspectorOpen} onReveal={revealNotes} onReturn={returnToWriting}
+                    projectId={project.id} key={project.id} nodes={project.nodes} sceneId={selectedNode.kind === "scene" ? selectedNode.id : undefined}
+                    onOpenScene={id => { openWorldScene(id); returnToWriting(); }} notes={project.inspirations} tags={project.tags} tagLinks={project.tagLinks}
+                    onTagsChange={(id, names) => updateTargetTags("inspiration", id, names)} saveState={saveState}
+                    onAdd={note => setProject(current => current ? { ...current, inspirations: [note, ...current.inspirations], updatedAt: note.updatedAt } : current)} onPatch={patchInspiration} />
                   {(project.writingVariables ?? []).filter(v => v.status === "pending" && v.sources.some(source => source.sceneId === selectedNode.id)).map(v => <section className="margin-variable" key={v.id}><strong>{v.name}</strong><p>已記成變數，細節待補。</p><button onClick={() => setVariableLibrary(v.id)}>現在設定</button></section>)}
                 </aside>
               </div>

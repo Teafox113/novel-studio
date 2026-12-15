@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && vite build",
     "test": "vitest run",
+    "test:ux": "playwright test",
     "test:schema": "python scripts/validate_schema.py",
     "preview": "vite preview",
     "desktop:dev": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/run-tauri.ps1 dev",
@@ -24,6 +25,7 @@
     "react-dom": "^19.1.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tauri-apps/cli": "^2.11.4",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
